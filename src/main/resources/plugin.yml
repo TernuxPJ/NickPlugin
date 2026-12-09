@@ -1,0 +1,46 @@
+name: NickPlugin
+version: 1.0.0
+main: com.nickplugin.NickPlugin
+author: Oryvex
+softdepend: [PlaceholderAPI, LuckPerms, TAB, LPC]
+commands:
+  nick:
+    description: Open nickname setup or manage nicknames
+    usage: /nick [reset|custom|check|list|reload]
+    aliases: [nickname]
+  realname:
+    description: Check the real username behind a nicked player (Admin/Developer)
+    usage: /realname [nick|list]
+    aliases: [rn, nickcheck, checknick, nicklist]
+  unnick:
+    description: Reset your own nickname or force-unnick another player (Admin/Developer)
+    usage: /unnick [player]
+    aliases: [resetnick, forceresetnick]
+permissions:
+  nickplugin.use:
+    default: true
+  nickplugin.custom:
+    description: Allow entering a custom nickname via GUI book, Sign GUI, or chat
+    default: true
+  nickplugin.see.real:
+    description: See and target real usernames of nicked players in commands
+    default: op
+  nickplugin.bypass.cooldown:
+    description: Bypass the /nick cooldown
+    default: op
+  nickplugin.bypass.filter:
+    description: Bypass custom nickname blocked words and staff name filters
+    default: op
+  nickplugin.admin:
+    description: Admin access to /realname, /nick check, /nick list, /nick reload, and force-unnicking players
+    default: op
+    children:
+      nickplugin.bypass.cooldown: true
+  nickplugin.developer:
+    description: Developer access to all NickPlugin admin, lookup, reload, and bypass features
+    default: op
+    children:
+      nickplugin.admin: true
+      nickplugin.see.real: true
+      nickplugin.bypass.cooldown: true
+      nickplugin.bypass.filter: true

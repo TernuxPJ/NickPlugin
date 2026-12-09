@@ -1,0 +1,208 @@
+# =====================================================================
+# NickPlugin 1.0.0 Configuration (Player data is stored in data.yml)
+# =====================================================================
+
+# Show the Hypixel-style disclaimer book ("I understand, set up my nickname") before the Rank screen.
+show-disclaimer-book: true
+
+# If true, players only see the disclaimer once per login session.
+disclaimer-once-per-session: true
+
+# Cooldown in seconds between applying nicknames (0 = disabled). Admins/Developers bypass this.
+nick-cooldown-seconds: 10
+
+# World names where nicks are suspended (e.g. lobby, hub).
+# Players keep their saved nick and automatically re-nick when entering any other world.
+disabled-worlds: []
+
+# Replace real names with fake nicknames in Join, Quit, and Death chat messages.
+mask-join-quit-messages: true
+mask-death-messages: true
+
+# Names used by /nick name random (3-16 chars, A-Z, 0-9, _).
+random-names:
+  - NebulaFox
+  - PixelPilot
+  - CopperCreeper
+  - LunarByte
+  - MossyMiner
+  - QuartzKnight
+  - EmberEcho
+  - CloudCrafter
+  - FrostyViper
+  - SolarGlider
+  - CobaltSpark
+  - VelvetWolf
+  - PrismStriker
+  - DriftwoodMC
+  - MaplePhantom
+  - CrimsonBolt
+  - TimberHawk
+  - EchoRunner
+  - ArcticLynx
+  - PebbleDash
+  - NovaSniper
+  - JadeVoyager
+  - FlintShadow
+  - StormBreeze
+  - CoralKnight
+  - BlazeTide
+  - OnyxScout
+  - WillowCraft
+  - SkywardAce
+  - EmberDrifter
+  - MintyArrow
+  - GlacierPaw
+  - ObsidianRay
+  - CinderFox
+  - CloverSpark
+  - RiverKite
+  - SlateFalcon
+  - AmberVortex
+  - PineRanger
+  - HorizonBit
+  - TundraWolf
+  - BirchStriker
+  - AquaComet
+  - ZenithLeaf
+  - DuskProwler
+  - SilverMoss
+  - CopperHawk
+  - BreezeByte
+  - StarlitOwl
+  - IronPebble
+
+# Exact custom names that players are not allowed to choose (case-insensitive).
+blocked-custom-names: []
+
+# Partial words blocked inside custom nicknames (staff impersonation + profanity filter).
+blocked-custom-substrings:
+  - admin
+  - owner
+  - staff
+  - helper
+  - moder
+  - developer
+  - console
+  - server
+  - system
+  - hypixel
+  - fuck
+  - shit
+  - bitch
+  - cunt
+  - nigg
+  - fag
+  - dick
+  - porn
+  - nazi
+  - hitler
+
+# Rank labels shown while nicked.
+ranks:
+  DEFAULT: "&7"
+  VIP: "&a[VIP] "
+  VIP+: "&a[VIP&6+&a] "
+  MVP: "&b[MVP] "
+  MVP+: "&b[MVP&c+&b] "
+
+# Sorting priority exposed via %nickplugin_sort% (and optional TAB forced team sorting).
+# Lower numbers sort higher in TAB.
+rank-sort-priority:
+  MVP+: "55"
+  MVP: "60"
+  VIP+: "75"
+  VIP: "80"
+  DEFAULT: "99"
+
+# Optional: force TAB scoreboard team name using rank-sort-priority while nicked.
+# Recommended: keep false and configure TAB sorting-types with %nickplugin_rank% (see SETUP-TAB-LPC.md).
+tab-force-sorting: false
+
+# Used only when LPC is NOT installed. With LPC, use %nickplugin_...% in LPC config.
+fallback-chat-format: true
+
+# True = swaps NMS GameProfile name & skin so other players see your fake username above your head.
+disguise-profile: true
+
+# True = sends a self respawn refresh packet when your skin changes so you see your own new skin.
+self-respawn-refresh: true
+
+# True = hides overhead nametag completely in TAB while nicked (false = shows fake rank + fake username).
+hide-nametag: false
+
+# True = OPs (and players with nickplugin.see.real / nickplugin.developer) see real usernames in command
+# tab-complete and can target nicked players using their real username in commands (/tp, /give, etc.).
+op-see-real-in-commands: true
+
+# Commands where real usernames should NOT be rewritten to the active nick.
+real-name-passthrough-commands:
+  - nick
+  - nickname
+  - realname
+  - rn
+  - nickcheck
+  - checknick
+  - nicklist
+  - unnick
+  - resetnick
+  - forceresetnick
+  - lp
+  - luckperms
+  - perm
+  - perms
+  - ban
+  - unban
+  - pardon
+  - tempban
+  - ipban
+  - ban-ip
+  - whitelist
+  - op
+  - deop
+  - say
+  - me
+  - broadcast
+  - bc
+
+# Commands where only the first argument (target player) should be rewritten, leaving message text untouched.
+chat-message-commands:
+  - msg
+  - tell
+  - w
+  - whisper
+  - m
+  - pm
+  - t
+  - emsg
+  - etell
+  - ewhisper
+  - kick
+  - ekick
+
+# TAB unlimited-nametag extra lines (subtitles) to clear while nicked.
+tab-hidden-lines:
+  - belowname
+  - abovename
+  - subtitle
+
+# Real skins for "Random skin":
+# 1) Offline signed textures (value + signature from MineSkin) are used immediately if provided.
+random-skins: []
+
+# 2) If random-skins is empty and fetch-random-skins-online is true, NickPlugin fetches & caches
+# signed skins asynchronously from these usernames (falls back safely to Steve/Alex if offline).
+fetch-random-skins-online: true
+random-skin-players:
+  - MHF_Alex
+  - MHF_Steve
+  - jeb_
+  - Marc
+  - Searge
+  - Slicedlime
+  - Kingbdogz
+  - LadyAgnes
+  - Brandon
+  - Alex
+  - Steve
+  - Herobrine
