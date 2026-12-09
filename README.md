@@ -20,7 +20,7 @@
       <img src="https://img.shields.io/github/v/release/TernuxPJ/NickPlugin?label=Release&color=00c8ff" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Spigot-1.8.8%20%2F%201.8.9-orange" alt="Spigot 1.8.8" />
-    <img src="https://img.shields.io/badge/Java-8%20Bytecode%20%7C%20JDK%2017%20Build-blue" alt="Java" />
+    <img src="https://img.shields.io/badge/Java-JDK%208%20%7C%2011%20%7C%2017%20%7C%2021-blue" alt="Java" />
     <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT License" />
   </p>
 </div>
