@@ -1,16 +1,22 @@
-name: Auto Build, Tag & Release
+name: Auto Build, Tag & Release (All JDKs)
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths-ignore:
       - "**.md"
       - ".github/assets/**"
       - "branding/**"
   workflow_dispatch:
     inputs:
+      version:
+        description: "Optional exact version (e.g. 1.2.0) — leave blank for auto"
+        type: string
+        required: false
+        default: ""
       bump:
-        description: "Version bump mode (auto uses current version if untagged, else patch)"
+        description: "Version bump mode when exact version is blank"
         type: choice
         required: false
         default: auto
@@ -34,10 +40,10 @@ concurrency:
 
 jobs:
   release:
-    name: Auto Version, Tag, Build & Publish Release
-    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message || '', '[skip release]') }}
+    name: Auto Version, Tag, Build (JDK 8/11/17/21) & Publish Release
+    if: ${{ github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || !contains(github.event.head_commit.message || '', '[skip release]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout full history
         uses: actions/checkout@v4
@@ -45,9 +51,13 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Compute release version
+      - name: Compute & auto-set release version
         id: ver
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          IS_TAG_PUSH: ${{ startsWith(github.ref, 'refs/tags/') }}
+          CUSTOM_VER: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || '' }}
           BUMP_MODE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.bump || 'auto' }}
         run: |
           set -euo pipefail
@@ -62,47 +72,53 @@ jobs:
           print(ver.text.strip())
           PY
           )
-          if ! [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Invalid version in pom.xml: $current"
-            exit 1
-          fi
 
-          IFS=. read -r maj min pat <<< "$current"
-          next="$current"
-          bumped="false"
-
-          if [ "$BUMP_MODE" = "major" ]; then
-            next="$((maj + 1)).0.0"
-            bumped="true"
-          elif [ "$BUMP_MODE" = "minor" ]; then
-            next="${maj}.$((min + 1)).0"
-            bumped="true"
-          elif [ "$BUMP_MODE" = "patch" ]; then
-            next="${maj}.${min}.$((pat + 1))"
-            bumped="true"
-          else
-            if git rev-parse -q --verify "refs/tags/v${current}" >/dev/null; then
-              latest=$(git tag -l "v${maj}.${min}.*" | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-              IFS=. read -r _ _ lpat <<< "${latest:-$current}"
-              next="${maj}.${min}.$((lpat + 1))"
-              bumped="true"
+          if [ "$IS_TAG_PUSH" = "true" ]; then
+            next="${REF_NAME#v}"
+            if ! [[ "$next" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Tag must match vX.Y.Z (got ${REF_NAME})"
+              exit 1
             fi
+          elif [ -n "$CUSTOM_VER" ]; then
+            next="${CUSTOM_VER#v}"
+            if ! [[ "$next" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Custom version must match X.Y.Z (got ${CUSTOM_VER})"
+              exit 1
+            fi
+          else
+            if ! [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Invalid version in pom.xml: $current"
+              exit 1
+            fi
+            IFS=. read -r maj min pat <<< "$current"
+            next="$current"
+            if [ "$BUMP_MODE" = "major" ]; then
+              next="$((maj + 1)).0.0"
+            elif [ "$BUMP_MODE" = "minor" ]; then
+              next="${maj}.$((min + 1)).0"
+            elif [ "$BUMP_MODE" = "patch" ]; then
+              next="${maj}.${min}.$((pat + 1))"
+            else
+              if git rev-parse -q --verify "refs/tags/v${current}" >/dev/null; then
+                latest=$(git tag -l "v${maj}.${min}.*" | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+                IFS=. read -r _ _ lpat <<< "${latest:-$current}"
+                next="${maj}.${min}.$((lpat + 1))"
+              fi
+            fi
+            while git rev-parse -q --verify "refs/tags/v${next}" >/dev/null; do
+              IFS=. read -r nmaj nmin npat <<< "$next"
+              next="${nmaj}.${nmin}.$((npat + 1))"
+            done
           fi
-
-          while git rev-parse -q --verify "refs/tags/v${next}" >/dev/null; do
-            IFS=. read -r nmaj nmin npat <<< "$next"
-            next="${nmaj}.${nmin}.$((npat + 1))"
-            bumped="true"
-          done
 
           echo "version=${next}" >> "$GITHUB_OUTPUT"
           echo "tag=v${next}" >> "$GITHUB_OUTPUT"
-          echo "bumped=${bumped}" >> "$GITHUB_OUTPUT"
-          echo "Resolved release version: v${next} (bumped=${bumped})"
+          echo "Resolved release version: v${next}"
 
-      - name: Sync version in pom.xml, plugin.yml, and config.yml
+      - name: Sync version across pom.xml, plugin.yml, config.yml, and SkinFetcher.java
         env:
           NEXT_VER: ${{ steps.ver.outputs.version }}
+          IS_TAG_PUSH: ${{ startsWith(github.ref, 'refs/tags/') }}
         run: |
           set -euo pipefail
           python3 - << 'PY'
@@ -125,15 +141,66 @@ jobs:
           cyml = open("src/main/resources/config.yml", "r", encoding="utf-8").read()
           cyml_new = re.sub(r"NickPlugin\s+[0-9]+\.[0-9]+\.[0-9]+", f"NickPlugin {ver}", cyml, count=1)
           open("src/main/resources/config.yml", "w", encoding="utf-8", newline="\n").write(cyml_new)
+
+          sf_path = "src/main/java/com/nickplugin/service/SkinFetcher.java"
+          sf = open(sf_path, "r", encoding="utf-8").read()
+          sf_new = re.sub(r'"NickPlugin/[0-9]+\.[0-9]+\.[0-9]+"', f'"NickPlugin/{ver}"', sf, count=1)
+          open(sf_path, "w", encoding="utf-8", newline="\n").write(sf_new)
           PY
 
-          if ! git diff --quiet; then
+          if [ "$IS_TAG_PUSH" != "true" ] && ! git diff --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pom.xml src/main/resources/plugin.yml src/main/resources/config.yml
+            git add pom.xml src/main/resources/plugin.yml src/main/resources/config.yml src/main/java/com/nickplugin/service/SkinFetcher.java
             git commit -m "chore(release): v${NEXT_VER} [skip release]"
             git push origin HEAD:main
           fi
+
+      - name: Set up Temurin JDK 8 (Universal + JDK 8 build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+
+      - name: Build Universal & JDK 8 JARs
+        env:
+          NEXT_VER: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for attempt in 1 2 3; do
+            if mvn -B clean package -Dmaven.compiler.source=1.8 -Dmaven.compiler.target=1.8; then
+              break
+            fi
+            [ "$attempt" -eq 3 ] && exit 1
+            echo "::warning::JDK 8 Maven build attempt ${attempt} failed; retrying in 15s..."
+            sleep 15
+          done
+          cp "target/NickPlugin-${NEXT_VER}.jar" "dist/NickPlugin-${NEXT_VER}.jar"
+          cp "target/NickPlugin-${NEXT_VER}.jar" "dist/NickPlugin-${NEXT_VER}-jdk8.jar"
+
+      - name: Set up Temurin JDK 11
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+
+      - name: Build JDK 11 JAR
+        env:
+          NEXT_VER: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if mvn -B clean package -Dmaven.compiler.source=11 -Dmaven.compiler.target=11; then
+              break
+            fi
+            [ "$attempt" -eq 3 ] && exit 1
+            echo "::warning::JDK 11 Maven build attempt ${attempt} failed; retrying in 15s..."
+            sleep 15
+          done
+          cp "target/NickPlugin-${NEXT_VER}.jar" "dist/NickPlugin-${NEXT_VER}-jdk11.jar"
 
       - name: Set up Temurin JDK 17
         uses: actions/setup-java@v4
@@ -142,18 +209,59 @@ jobs:
           java-version: '17'
           cache: maven
 
-      - name: Build release JAR
-        run: mvn -B -U clean package
-
-      - name: Verify JAR & generate SHA256SUMS.txt
+      - name: Build JDK 17 JAR
         env:
           NEXT_VER: ${{ steps.ver.outputs.version }}
         run: |
           set -euo pipefail
-          jar="target/NickPlugin-${NEXT_VER}.jar"
-          test -s "$jar"
-          (cd target && sha256sum "NickPlugin-${NEXT_VER}.jar" > SHA256SUMS.txt)
-          cat target/SHA256SUMS.txt
+          for attempt in 1 2 3; do
+            if mvn -B clean package -Dmaven.compiler.source=17 -Dmaven.compiler.target=17; then
+              break
+            fi
+            [ "$attempt" -eq 3 ] && exit 1
+            echo "::warning::JDK 17 Maven build attempt ${attempt} failed; retrying in 15s..."
+            sleep 15
+          done
+          cp "target/NickPlugin-${NEXT_VER}.jar" "dist/NickPlugin-${NEXT_VER}-jdk17.jar"
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build JDK 21 JAR
+        env:
+          NEXT_VER: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if mvn -B clean package -Dmaven.compiler.source=21 -Dmaven.compiler.target=21; then
+              break
+            fi
+            [ "$attempt" -eq 3 ] && exit 1
+            echo "::warning::JDK 21 Maven build attempt ${attempt} failed; retrying in 15s..."
+            sleep 15
+          done
+          cp "target/NickPlugin-${NEXT_VER}.jar" "dist/NickPlugin-${NEXT_VER}-jdk21.jar"
+
+      - name: Verify all JARs & generate SHA256SUMS.txt
+        env:
+          NEXT_VER: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in \
+            "NickPlugin-${NEXT_VER}.jar" \
+            "NickPlugin-${NEXT_VER}-jdk8.jar" \
+            "NickPlugin-${NEXT_VER}-jdk11.jar" \
+            "NickPlugin-${NEXT_VER}-jdk17.jar" \
+            "NickPlugin-${NEXT_VER}-jdk21.jar"; do
+            test -s "$f"
+          done
+          sha256sum NickPlugin-*.jar > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create and push git tag
         env:
@@ -179,9 +287,11 @@ jobs:
           if [ "$IS_PRERELEASE" = "true" ]; then
             EXTRA_ARGS+=(--prerelease)
           fi
-          gh release create "${TAG}" \
-            "target/NickPlugin-${NEXT_VER}.jar" \
-            "target/SHA256SUMS.txt" \
-            --title "NickPlugin ${TAG}" \
-            --generate-notes \
-            "${EXTRA_ARGS[@]}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/* \
+              --title "NickPlugin ${TAG}" \
+              --generate-notes \
+              "${EXTRA_ARGS[@]}"
+          fi

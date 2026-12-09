@@ -199,7 +199,7 @@ public final class SkinFetcher {
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
-            conn.setRequestProperty("User-Agent", "NickPlugin/" + plugin.getDescription().getVersion());
+            conn.setRequestProperty("User-Agent", "NickPlugin/1.0.0");
             if (conn.getResponseCode() != 200) {
                 return null;
             }

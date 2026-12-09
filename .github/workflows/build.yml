@@ -1,8 +1,6 @@
-name: Build NickPlugin
+name: Build NickPlugin (JDK 8 / 11 / 17 / 21)
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,24 +14,53 @@ concurrency:
 
 jobs:
   build:
-    name: Maven Build (Java 17 -> Java 8)
+    name: Maven Build (JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - java: '8'
+            target: '1.8'
+            suffix: 'jdk8'
+          - java: '11'
+            target: '11'
+            suffix: 'jdk11'
+          - java: '17'
+            target: '17'
+            suffix: 'jdk17'
+          - java: '21'
+            target: '21'
+            suffix: 'jdk21'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Temurin JDK 17
+      - name: Set up Temurin JDK ${{ matrix.java }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: ${{ matrix.java }}
           cache: maven
 
-      - name: Build plugin JAR
-        run: mvn -B -U clean package
+      - name: Build plugin JAR (with Maven Central 429 retry)
+        env:
+          JAVA_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if mvn -B clean package -Dmaven.compiler.source="${JAVA_TARGET}" -Dmaven.compiler.target="${JAVA_TARGET}"; then
+              exit 0
+            fi
+            echo "::warning::Maven build attempt ${attempt} failed; retrying in 15s..."
+            sleep 15
+          done
+          exit 1
 
       - name: Verify JAR & generate SHA-256
+        env:
+          SUFFIX: ${{ matrix.suffix }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -43,16 +70,17 @@ jobs:
             ls -la target/ || true
             exit 1
           fi
-          echo "Built: ${jars[0]}"
-          (cd target && sha256sum "$(basename "${jars[0]}")" > SHA256SUMS.txt)
-          cat target/SHA256SUMS.txt
+          base="$(basename "${jars[0]}" .jar)"
+          cp "${jars[0]}" "target/${base}-${SUFFIX}.jar"
+          (cd target && sha256sum "${base}-${SUFFIX}.jar" > "SHA256SUMS-${SUFFIX}.txt")
+          cat "target/SHA256SUMS-${SUFFIX}.txt"
 
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NickPlugin-jar
+          name: NickPlugin-${{ matrix.suffix }}
           path: |
-            target/NickPlugin-*.jar
-            target/SHA256SUMS.txt
+            target/NickPlugin-*-${{ matrix.suffix }}.jar
+            target/SHA256SUMS-${{ matrix.suffix }}.txt
           if-no-files-found: error
           retention-days: 14
